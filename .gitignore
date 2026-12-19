@@ -1,0 +1,6 @@
+node_modules
+dist
+.env.local
+release
+.claude/settings.local.json
+*.log
