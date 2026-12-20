@@ -96,6 +96,14 @@ export class Speaker {
     this.next = 0;
   }
 
+  /** The audio clock now, and when everything queued so far will have played. */
+  get now() {
+    return this.ctx.currentTime;
+  }
+  get queuedUntil() {
+    return Math.max(this.next, this.ctx.currentTime);
+  }
+
   get playing() {
     return this.sources.size > 0;
   }

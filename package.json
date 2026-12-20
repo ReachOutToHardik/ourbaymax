@@ -10,14 +10,18 @@
     "preview": "vite preview",
     "desktop": "vite build && electron .",
     "desktop:dev": "set BAYMAX_DEV_URL=http://localhost:5173&& electron .",
-    "package": "vite build && electron-packager . Baymax --platform=win32 --arch=x64 --icon=electron/icon.ico --out=release --overwrite --asar --ignore=^/src --ignore=^/release --ignore=^/public --ignore=^/\\.claude --ignore=^/\\.env"
+    "package": "vite build && electron-packager . Baymax --platform=win32 --arch=x64 --icon=electron/icon.ico --out=release --overwrite --asar --ignore=^/src --ignore=^/release --ignore=^/android --ignore=^/capacitor\\.config\\.json --ignore=^/public --ignore=^/\\.claude --ignore=^/\\.env"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^9.2.0",
     "@electron/packager": "^20.3.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
+    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",

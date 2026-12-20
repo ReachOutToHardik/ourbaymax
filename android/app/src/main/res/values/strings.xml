@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Baymax</string>
+    <string name="title_activity_main">Baymax</string>
+    <string name="package_name">com.hardikjoshi.baymax</string>
+    <string name="custom_url_scheme">com.hardikjoshi.baymax</string>
+    <string name="widget_tap">Tap to talk</string>
+    <string name="widget_description">Tap Baymax to start talking</string>
+</resources>

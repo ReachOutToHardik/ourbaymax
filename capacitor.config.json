@@ -1,0 +1,8 @@
+{
+  "appId": "com.hardikjoshi.baymax",
+  "appName": "Baymax",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#0f1115"
+  }
+}

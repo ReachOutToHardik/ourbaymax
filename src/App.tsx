@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type PointerEvent } from "react";
 import { Visi, FIGURE_NAMES, type FigureName } from "visi-react";
 import { Baymax } from "./baymax";
+import { Captions } from "./Captions";
 import type { ScreenSpot } from "./body";
 
 const baymax = new Baymax();
 /** The desktop widget: Baymax floats on the desktop with a see-through background. */
 const WIDGET = new URLSearchParams(location.search).has("widget");
 if (WIDGET) document.documentElement.classList.add("widget-mode");
+
+/** Inside the Android app. The home-screen widget calls window.baymaxTalk to start talking. */
+const ANDROID = (window as unknown as { Capacitor?: { getPlatform?(): string } }).Capacitor?.getPlatform?.() === "android";
+if (ANDROID) {
+  (window as unknown as { baymaxTalk: () => void }).baymaxTalk = () => baymax.talk();
+  // On the phone, Baymax stops listening as soon as you leave the app.
+  document.addEventListener("visibilitychange", () => document.hidden && baymax.stop());
+  document.documentElement.classList.add("android");
+}
 
 const ACTIVITY_LABEL: Record<string, string> = {
   idle: "Here for you",
@@ -121,7 +131,6 @@ export function App() {
   const status = s.status === "connecting" ? "Waking up…" : on ? ACTIVITY_LABEL[s.activity] ?? "Here for you" : "Asleep";
   const b = s.breathing;
   const grow = b && (b.phase === "in" || (b.phase === "hold" && b.breath > 0)) ? (b.phase === "in" ? "grow" : "big") : "";
-  const lastBaymax = [...s.lines].reverse().find((l) => l.who === "baymax" && l.text.trim())?.text ?? "";
   const stageClass = ["stage", b ? "breathing" : "", grow, s.touch ? `touch-${s.touch.kind}` : ""].join(" ");
 
   return (
@@ -218,11 +227,8 @@ export function App() {
           <div className="body" onPointerDown={tap} title="Tap, pat or tickle Baymax">
             <Visi visi={baymax.visi} target={target} label="Baymax, a gentle robot with two glowing eyes" />
           </div>
-          {WIDGET && !b && (lastBaymax || s.error) && (
-            <div className={`bubble ${lastBaymax && on ? "" : "err"}`} key={s.lines.length}>
-              {lastBaymax && on ? lastBaymax.slice(-220) : s.error}
-            </div>
-          )}
+          {WIDGET && !b && on && <Captions id={s.caption.id} words={s.caption.words} clock={baymax.captionClock} speaking={s.activity === "speaking"} />}
+          {WIDGET && !on && s.error && <div className="bubble err">{s.error}</div>}
           {b && (
             <div className="breath" aria-live="polite">
               <strong>{b.breath === 0 ? "Get comfortable" : PHASE_WORD[b.phase]}</strong>

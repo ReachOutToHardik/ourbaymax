@@ -37,6 +37,19 @@ Rebuild the desktop app after changes:
 npm run package
 ```
 
+## Android app (ready, not built yet)
+
+The `android/` folder is a Capacitor app with a home-screen widget: tap Baymax's face on your home screen and the app opens already listening. On the phone, Baymax stops listening when you leave the app.
+
+To build it you need the Android SDK (Android Studio, or the command-line tools) and then:
+
+```powershell
+npm run build; npx cap sync android
+cd android; .\gradlew assembleDebug
+```
+
+The APK lands in `android/app/build/outputs/apk/debug/`. Your Gemini key is built into it, so don't share the APK.
+
 ## Settings
 
 `.env.local` holds the Gemini key, model and voice (see `.env.example`). The key is built into the app, so keep it on your own computer and don't share or publish it.

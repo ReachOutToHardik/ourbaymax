@@ -13,6 +13,9 @@ export type Line = { who: "you" | "baymax"; text: string };
 export type Status = "off" | "connecting" | "on";
 export type Breathing = { label: string; phase: BreathStep["phase"]; seconds: number; breath: number; breaths: number };
 export type Touch = { kind: "pat" | "poke" | "tickle"; n: number };
+/** One spoken word, and when (on the speaker's clock) Baymax says it. */
+export type CaptionWord = { word: string; at: number };
+
 export type UiState = {
   status: Status;
   micOn: boolean;
@@ -26,6 +29,8 @@ export type UiState = {
   touch: Touch | null;
   /** Typed messages waiting for Baymax to finish talking. */
   queued: string[];
+  /** Words of Baymax's current reply, for the captions. A new id means a new reply. */
+  caption: { id: number; words: CaptionWord[] };
 };
 
 const env = import.meta.env;
@@ -85,6 +90,7 @@ export class Baymax {
     breathing: null,
     touch: null,
     queued: [],
+    caption: { id: 0, words: [] },
   };
 
   subscribe = (fn: () => void) => {
@@ -160,6 +166,9 @@ export class Baymax {
           this.speaker?.play(pcm);
         },
         onInterrupted: () => {
+          // Words Baymax never got to say leave the captions.
+          const now = this.captionClock();
+          this.set({ caption: { ...this.state.caption, words: this.state.caption.words.filter((w) => w.at <= now) } });
           this.speaker?.stop();
           this.modelTalking = false;
         },
@@ -169,7 +178,12 @@ export class Baymax {
         },
         onToolCall: (calls: FunctionCall[]) => Promise.all(calls.map(async (c) => ({ id: c.id, name: c.name, result: await this.runTool(c) }))),
         onUserText: (t) => this.add("you", t),
-        onModelText: (t) => this.add("baymax", t),
+        onModelText: (t) => {
+          const last = this.state.lines[this.state.lines.length - 1];
+          const fresh = !(last?.who === "baymax" && last.text.trim());
+          this.add("baymax", t);
+          this.addCaption(t, fresh);
+        },
         onClose: (reason) => {
           this.stop();
           this.set({ error: `${reason} Press Start to talk again.` });
@@ -198,6 +212,12 @@ export class Baymax {
     this.lookAt(null, 0);
     this.activity = "idle";
     this.set({ status: "off", micOn: false, activity: "idle", painScale: null, queued: [] });
+  }
+
+  /** From the phone widget: start talking, or make sure the mic is on if already talking. */
+  talk() {
+    if (this.state.status === "off") this.start();
+    else if (this.mic.muted) this.toggleMic();
   }
 
   toggleMic() {
@@ -234,6 +254,25 @@ export class Baymax {
     this.breakLine("baymax");
     this.awaitingReply = true;
     this.session.sendText(text);
+  }
+
+  /** The speaker's clock, which caption times are measured on. */
+  captionClock = () => this.speaker?.now ?? Number.POSITIVE_INFINITY;
+
+  /**
+   * Text arrives about when the audio holding it does, so each word is timed to just before the end
+   * of the audio queued so far. The captions then show each word as Baymax says it.
+   */
+  private addCaption(text: string, fresh: boolean) {
+    const words = text.split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    const at = this.speaker ? Math.max(this.speaker.now, this.speaker.queuedUntil - 0.45) : 0;
+    const prev = fresh ? [] : this.state.caption.words;
+    // Text that ran on from the last chunk without a space joins the last word.
+    const joined = !fresh && prev.length && !/^\s/.test(text) ? [{ ...prev[prev.length - 1], word: prev[prev.length - 1].word + words.shift() }] : [];
+    const base = joined.length ? prev.slice(0, -1) : prev;
+    const next = [...base, ...joined, ...words.map((word, i) => ({ word, at: at + i * 0.12 }))];
+    this.set({ caption: { id: fresh ? this.state.caption.id + 1 : this.state.caption.id, words: next } });
   }
 
   /** Tells Baymax about something that happened on screen, without showing it in the chat. */
