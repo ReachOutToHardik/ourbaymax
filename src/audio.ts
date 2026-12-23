@@ -1,5 +1,10 @@
 // Microphone in (16 kHz PCM for Gemini) and speaker out (24 kHz PCM from Gemini).
 
+import { Slow } from "./slow";
+
+/** How fast Baymax talks, as a share of Gemini's own pace. */
+const PACE = 0.85;
+
 function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -59,6 +64,8 @@ export class Speaker {
   private sources = new Set<AudioBufferSourceNode>();
   private next = 0;
   private buf = new Float32Array(1024);
+  private slow = new Slow(PACE);
+  private endTimer = 0;
 
   constructor() {
     this.analyser.fftSize = 1024;
@@ -72,9 +79,16 @@ export class Speaker {
   play(pcmBase64: string) {
     const bytes = fromBase64(pcmBase64);
     const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
-    const audio = this.ctx.createBuffer(1, pcm.length, 24000);
-    const ch = audio.getChannelData(0);
-    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 0x8000;
+    this.schedule(this.slow.push(Float32Array.from(pcm, (v) => v / 0x8000)));
+    // The last few milliseconds wait for more sound. If none comes, they are played as they are.
+    clearTimeout(this.endTimer);
+    this.endTimer = window.setTimeout(() => this.schedule(this.slow.end()), 120);
+  }
+
+  private schedule(sound: Float32Array) {
+    if (!sound.length) return;
+    const audio = this.ctx.createBuffer(1, sound.length, 24000);
+    audio.getChannelData(0).set(sound);
     const src = this.ctx.createBufferSource();
     src.buffer = audio;
     src.connect(this.analyser);
@@ -87,6 +101,8 @@ export class Speaker {
 
   /** Cuts off everything queued, for when the user interrupts. */
   stop() {
+    clearTimeout(this.endTimer);
+    this.slow.reset();
     for (const s of this.sources) {
       try {
         s.stop();

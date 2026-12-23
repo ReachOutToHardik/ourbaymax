@@ -6,8 +6,10 @@ import { CAN_OPEN, OPEN_TOOL, openOnComputer } from "./computer";
 import { BREATHING_TOOL, BREATH_PATTERNS, PAIN_SCALE_TOOL, type BreathStep } from "./care";
 import { LiveSession, type FunctionCall } from "./live";
 import { FORGET_TOOL, REMEMBER_TOOL, addMemory, forgetMemory, loadMemories, saveMemories, type Memory } from "./memory";
+import { LOOK, SHAPE } from "./look";
 import { GREETING, buildPrompt } from "./persona";
 import { SEARCH_TOOL, webSearch } from "./search";
+import { Tidy } from "./tidy";
 
 export type Line = { who: "you" | "baymax"; text: string };
 export type Status = "off" | "connecting" | "on";
@@ -36,7 +38,7 @@ export type UiState = {
 const env = import.meta.env;
 const API_KEY: string = env.VITE_GEMINI_API_KEY ?? "";
 const MODEL: string = env.VITE_GEMINI_MODEL || "gemini-3.1-flash-live-preview";
-const VOICE: string = env.VITE_GEMINI_VOICE || "Puck";
+const VOICE: string = env.VITE_GEMINI_VOICE || "Sulafat";
 
 const TALK_LEVEL = 0.02; // mic loudness that counts as the user talking
 const QUIET_MS = 700; // this long below it ends the user's turn
@@ -51,9 +53,10 @@ function geminiSchema(schema: unknown): unknown {
 
 export class Baymax {
   readonly visi: VisiStore = createVisi({
-    figure: "keeper",
+    figure: SHAPE,
     restingMood: "warm",
-    colours: { tint: "#f3efe8" },
+    colours: LOOK,
+    spikiness: 0,
   });
   private express = expressTool(this.visi);
   private session?: LiveSession;
@@ -118,6 +121,18 @@ export class Baymax {
     this.set({ lines: [...this.state.lines, { who, text: "" }] });
   }
 
+  /** Puts Baymax's words in the chat and the captions. */
+  private showWords(t: string) {
+    if (!t) return;
+    const last = this.state.lines[this.state.lines.length - 1];
+    const fresh = !(last?.who === "baymax" && last.text.trim());
+    this.add("baymax", t);
+    this.addCaption(t, fresh);
+  }
+
+  /** True once Baymax has said something since the user's last message. */
+  private answered = false;
+
   async start() {
     if (this.state.status !== "off") return;
     if (!API_KEY) {
@@ -130,6 +145,7 @@ export class Baymax {
     this.visi.think();
     this.activity = "thinking";
 
+    const tidy = new Tidy();
     this.session = new LiveSession(
       {
         apiKey: API_KEY,
@@ -152,6 +168,8 @@ export class Baymax {
           this.set({ status: "on" });
           this.awaitingReply = true;
           this.lastSent = performance.now();
+          if (this.state.lines.length) this.breakLine("baymax");
+          this.answered = false;
           this.session?.sendText(GREETING);
           try {
             await this.mic.start((pcm) => this.session?.sendAudio(pcm));
@@ -162,7 +180,7 @@ export class Baymax {
         },
         onAudio: (pcm) => {
           this.awaitingReply = false;
-          this.modelTalking = true;
+          this.modelTalking = this.answered = true;
           this.speaker?.play(pcm);
         },
         onInterrupted: () => {
@@ -173,17 +191,22 @@ export class Baymax {
           this.modelTalking = false;
         },
         onTurnComplete: () => {
+          this.showWords(tidy.end());
           this.awaitingReply = false;
           this.modelTalking = false;
         },
-        onToolCall: (calls: FunctionCall[]) => Promise.all(calls.map(async (c) => ({ id: c.id, name: c.name, result: await this.runTool(c) }))),
-        onUserText: (t) => this.add("you", t),
-        onModelText: (t) => {
-          const last = this.state.lines[this.state.lines.length - 1];
-          const fresh = !(last?.who === "baymax" && last.text.trim());
-          this.add("baymax", t);
-          this.addCaption(t, fresh);
+        onToolCall: (calls: FunctionCall[]) => {
+          // Gemini speaks again after a tool answers. Told nothing, it may say the same line twice.
+          const note = this.modelTalking || this.answered
+            ? " (You have already started this reply out loud. Do not say any of it again. If it was complete, say nothing more.)"
+            : " (If your reply is still to come, say it out loud now, once.)";
+          return Promise.all(calls.map(async (c) => ({ id: c.id, name: c.name, result: (await this.runTool(c)) + note })));
         },
+        onUserText: (t) => {
+          this.answered = false;
+          this.add("you", t);
+        },
+        onModelText: (t) => this.showWords(tidy.add(t)),
         onClose: (reason) => {
           this.stop();
           this.set({ error: `${reason} Press Start to talk again.` });
@@ -253,6 +276,7 @@ export class Baymax {
     }
     this.breakLine("baymax");
     this.awaitingReply = true;
+    this.answered = false;
     this.session.sendText(text);
   }
 

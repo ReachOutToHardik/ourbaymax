@@ -7,7 +7,8 @@ A voice AI companion with a live face. Built by Hardik Joshi.
 
 ## What Baymax can do
 
-- **Talk** by voice or typing. Typed messages wait until Baymax finishes speaking instead of cutting it off.
+- **A cute look of its own:** a soft white marshmallow with pink cheeks and shiny eyes, and a pink pixel bow that flutters, sways and hops. The eyes glance, dart and smile, and the face stretches and squashes, following what Baymax really feels.
+- **Talk** by voice or typing. Baymax speaks Hinglish by default; ask for only English or only Hindi to switch. Typed messages wait until Baymax finishes speaking instead of cutting it off.
 - **Move on command:** "look into my eyes", "look left", "look at the chat", "nod", "shake your head", "curl up into a ball", "wake up".
 - **Remember you** between sessions: your name, health notes, medicines, likes. See and delete memories with the Memory button.
 - **Pain scale:** mention pain and a 0–10 scale of faces appears to tap.
@@ -59,6 +60,10 @@ Search uses the older `gemini-2.5-flash-native-audio-latest` model because Googl
 ## Files
 
 - `src/persona.ts`: Baymax's personality.
+- `visi-patch.ts`: small changes made to visi as the app is built (dark eyes, cheeks, the marshmallow figure). If visi is updated and a change no longer fits, the build stops and says which.
+- `src/look.ts`, `src/Bow.tsx`, `src/emotion.ts`: the colours, the pixel bow, and the eye and face movement for each emotion.
+- `src/slow.ts`: slows the voice to a teacher's pace without making it deeper. Change `PACE` in `src/audio.ts` for faster or slower.
+- `src/tidy.ts`: keeps stray tool calls out of the chat.
 - `src/baymax.ts`: links voice, mic, speaker, face and all tools.
 - `src/body.ts`, `src/memory.ts`, `src/care.ts`, `src/search.ts`: the move, memory, pain/breathing and search tools.
 - `src/live.ts`: the Gemini Live client.

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type PointerEvent } from "react";
 import { Visi, FIGURE_NAMES, type FigureName } from "visi-react";
 import { Baymax } from "./baymax";
+import { Bow } from "./Bow";
 import { Captions } from "./Captions";
+import { useEmotions } from "./emotion";
+import { SHAPE } from "./look";
 import type { ScreenSpot } from "./body";
 
 const baymax = new Baymax();
@@ -53,16 +56,18 @@ declare global {
 export function App() {
   const s = useSyncExternalStore(baymax.subscribe, baymax.getState);
   const [draft, setDraft] = useState("");
-  const [figure, setFigure] = useState<FigureName>("keeper");
+  const [figure, setFigure] = useState<FigureName>(SHAPE);
   const [showMemory, setShowMemory] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [winW, setWinW] = useState(window.innerWidth);
   const log = useRef<HTMLDivElement>(null);
   const micRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const spots: Record<ScreenSpot, { current: Element | null }> = { chat: log, mic: micRef, "text-box": inputRef };
   const target = s.gaze === null ? null : typeof s.gaze === "string" ? spots[s.gaze] : s.gaze;
   const desktop = window.baymaxDesktop;
+  useEmotions(bodyRef, target !== null || s.breathing !== null);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -224,8 +229,11 @@ export function App() {
 
       <main>
         <div className={stageClass} style={b ? { ["--breath" as string]: `${b.seconds}s` } : undefined}>
-          <div className="body" onPointerDown={tap} title="Tap, pat or tickle Baymax">
-            <Visi visi={baymax.visi} target={target} label="Baymax, a gentle robot with two glowing eyes" />
+          <div className="body" ref={bodyRef} onPointerDown={tap} title="Tap, pat or tickle Baymax">
+            <div className={`puff ${s.activity === "speaking" ? "chatty" : ""}`}>
+              <Visi visi={baymax.visi} target={target} label="Baymax, a soft white robot with shiny dark eyes and a pink pixel bow" />
+              <Bow stage={bodyRef} activity={s.activity} touch={s.touch} />
+            </div>
           </div>
           {WIDGET && !b && on && <Captions id={s.caption.id} words={s.caption.words} clock={baymax.captionClock} speaking={s.activity === "speaking"} />}
           {WIDGET && !on && s.error && <div className="bubble err">{s.error}</div>}
