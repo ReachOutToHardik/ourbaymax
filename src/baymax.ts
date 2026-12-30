@@ -9,11 +9,15 @@ import { FORGET_TOOL, REMEMBER_TOOL, addMemory, forgetMemory, loadMemories, save
 import { LOOK, SHAPE } from "./look";
 import { GREETING, buildPrompt } from "./persona";
 import { SEARCH_TOOL, webSearch } from "./search";
+import { CAN_CONTROL, LEVEL_TOOL, MEDIA_TOOL, pressMedia, setLevel } from "./laptop";
 import { Tidy } from "./tidy";
+import { CANCEL_TIMER_TOOL, TIMER_TOOL, chime, clock, describe, everySecond, findTimers, howLong, loadTimers, makeTimer, saveTimers, type Timer } from "./timers";
 
 export type Line = { who: "you" | "baymax"; text: string };
 export type Status = "off" | "connecting" | "on";
 export type Breathing = { label: string; phase: BreathStep["phase"]; seconds: number; breath: number; breaths: number };
+/** A reminder that has gone off and waits for the user to press OK. */
+export type DueTimer = Timer & { missed: boolean };
 export type Touch = { kind: "pat" | "poke" | "tickle"; n: number };
 /** One spoken word, and when (on the speaker's clock) Baymax says it. */
 export type CaptionWord = { word: string; at: number };
@@ -33,6 +37,11 @@ export type UiState = {
   queued: string[];
   /** Words of Baymax's current reply, for the captions. A new id means a new reply. */
   caption: { id: number; words: CaptionWord[] };
+  /** Timers still running, soonest first. */
+  timers: Timer[];
+  due: DueTimer[];
+  /** The time the countdowns are measured from. */
+  timerNow: number;
 };
 
 const env = import.meta.env;
@@ -94,6 +103,9 @@ export class Baymax {
     touch: null,
     queued: [],
     caption: { id: 0, words: [] },
+    timers: loadTimers(),
+    due: [],
+    timerNow: Date.now(),
   };
 
   subscribe = (fn: () => void) => {
@@ -160,6 +172,9 @@ export class Baymax {
           PAIN_SCALE_TOOL,
           BREATHING_TOOL,
           SEARCH_TOOL,
+          TIMER_TOOL,
+          CANCEL_TIMER_TOOL,
+          ...(CAN_CONTROL ? [LEVEL_TOOL, MEDIA_TOOL] : []),
           ...(CAN_OPEN ? [OPEN_TOOL] : []),
         ],
       },
@@ -348,6 +363,33 @@ export class Baymax {
         });
         return 'Searching now. It takes a few seconds. Say only "Okay, let me search that up for you." and then stop talking. The result will come to you as a message.';
       }
+      case TIMER_TOOL.name: {
+        const now = Date.now();
+        const made = makeTimer(args, now, this.state.timers.length);
+        if (typeof made === "string") return made;
+        this.setTimers([...this.state.timers, made]);
+        return `Set: ${describe(made, now)}. It works while the Baymax app is open, even after End is pressed.`;
+      }
+      case CANCEL_TIMER_TOOL.name: {
+        const { timers } = this.state;
+        const which = String(args.which ?? "").trim();
+        const now = Date.now();
+        if (!timers.length) return "No timers or reminders are set.";
+        const all = timers.map((t) => describe(t, now)).join(", ");
+        if (!which) return `Set right now: ${all}.`;
+        const hits = findTimers(timers, which);
+        if (!hits.length) return `None matches "${which}". Set right now: ${all}. Ask the user which one.`;
+        this.setTimers(timers.filter((t) => !hits.includes(t)));
+        return `Cancelled ${hits.map((t) => describe(t, now)).join(", ")}.`;
+      }
+      case CAN_CONTROL && LEVEL_TOOL.name:
+      case CAN_CONTROL && MEDIA_TOOL.name: {
+        try {
+          return c.name === MEDIA_TOOL.name ? await pressMedia(String(args.action ?? "")) : await setLevel(String(args.what ?? ""), String(args.how ?? ""), args.percent as number | undefined);
+        } catch {
+          return "It did not work. Tell the user something went wrong.";
+        }
+      }
       case CAN_OPEN && OPEN_TOOL.name: {
         try {
           return await openOnComputer(String(args.kind ?? ""), String(args.target ?? ""));
@@ -410,6 +452,45 @@ export class Baymax {
 
   clearMemories() {
     this.setMemories([]);
+  }
+
+  // ---- Timers and reminders ----
+
+  private setTimers(list: Timer[]) {
+    const timers = [...list].sort((a, b) => a.at - b.at);
+    saveTimers(timers);
+    this.set({ timers, timerNow: Date.now() });
+  }
+
+  cancelTimer(id: string) {
+    this.setTimers(this.state.timers.filter((t) => t.id !== id));
+  }
+
+  dismissDue(id: string) {
+    this.set({ due: this.state.due.filter((t) => t.id !== id) });
+  }
+
+  /** Watches the clock for as long as the page is open, whether or not Baymax is awake. */
+  watchTimers(): () => void {
+    this.checkTimers();
+    return everySecond(() => this.checkTimers());
+  }
+
+  private checkTimers() {
+    const now = Date.now();
+    if (!this.state.timers.length) return;
+    const up = this.state.timers.filter((t) => t.at <= now).map((t) => ({ ...t, missed: now - t.at > 60000 }));
+    if (!up.length) {
+      this.set({ timerNow: now });
+      return;
+    }
+    this.setTimers(this.state.timers.filter((t) => t.at > now));
+    this.set({ due: [...this.state.due, ...up] });
+    void window.baymaxDesktop?.surface?.();
+    // Asleep, Baymax can't say it, so the chime rings for longer.
+    chime(this.session ? 1 : 4);
+    const what = up.map((t) => `${t.note ? `the reminder "${t.note}"` : "the timer"}${t.missed ? `, which was due ${howLong(now - t.at)} ago at ${clock(t.at)}` : ""}`).join(" and ");
+    this.nudge(`(This is not the user speaking: ${what} has just gone off. Tell the user now, in one short, warm sentence.)`);
   }
 
   // ---- Pain scale ----

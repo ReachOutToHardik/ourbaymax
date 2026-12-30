@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type PointerEvent } from "react";
 import { Visi, FIGURE_NAMES, type FigureName } from "visi-react";
-import { Baymax } from "./baymax";
+import { Baymax, type DueTimer } from "./baymax";
 import { Bow } from "./Bow";
 import { Captions } from "./Captions";
 import { useEmotions } from "./emotion";
 import { SHAPE } from "./look";
 import type { ScreenSpot } from "./body";
+import { clock, countdown, type Timer } from "./timers";
 
 const baymax = new Baymax();
 /** The desktop widget: Baymax floats on the desktop with a see-through background. */
@@ -48,6 +49,9 @@ declare global {
       resize(width: number, height: number): Promise<{ width: number; height: number }>;
       getSize(): Promise<{ width: number; height: number }>;
       open(kind: string, target: string, dryRun?: boolean): Promise<string>;
+      level?(what: string, how: string, percent?: number): Promise<string>;
+      media?(action: string): Promise<string>;
+      surface?(): Promise<void>;
       close(): Promise<void>;
     };
   }
@@ -77,7 +81,9 @@ export function App() {
     desktop?.isAlwaysOnTop().then(setPinned);
     const onResize = () => setWinW(window.innerWidth);
     window.addEventListener("resize", onResize);
+    const stopTimers = baymax.watchTimers();
     return () => {
+      stopTimers();
       window.removeEventListener("resize", onResize);
       baymax.stop();
     };
@@ -235,6 +241,7 @@ export function App() {
               <Bow stage={bodyRef} activity={s.activity} touch={s.touch} />
             </div>
           </div>
+          <Timers timers={s.timers} due={s.due} now={s.timerNow} />
           {WIDGET && !b && on && <Captions id={s.caption.id} words={s.caption.words} clock={baymax.captionClock} speaking={s.activity === "speaking"} />}
           {WIDGET && !on && s.error && <div className="bubble err">{s.error}</div>}
           {b && (
@@ -293,6 +300,33 @@ export function App() {
           </div>
         )}
       </footer>
+    </div>
+  );
+}
+
+/** Running timers as small countdowns, and the reminders that have come due. */
+function Timers({ timers, due, now }: { timers: Timer[]; due: DueTimer[]; now: number }) {
+  if (!timers.length && !due.length) return null;
+  return (
+    <div className="timers">
+      {due.map((t) => (
+        <div key={t.id} className="due" role="alert">
+          <span>
+            <strong>{t.note || "Time's up!"}</strong>
+            <small>{t.missed ? `Missed at ${clock(t.at)}` : clock(t.at)}</small>
+          </span>
+          <button onClick={() => baymax.dismissDue(t.id)}>OK</button>
+        </div>
+      ))}
+      {timers.map((t) => (
+        <div key={t.id} className="timer" title={`Goes off at ${clock(t.at)}`}>
+          <b>{countdown(t.at - now)}</b>
+          {t.note && <span>{t.note}</span>}
+          <button onClick={() => baymax.cancelTimer(t.id)} aria-label={`Cancel ${t.note || "timer"}`} title="Cancel">
+            ×
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

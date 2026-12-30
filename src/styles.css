@@ -218,3 +218,18 @@ html.android .app { padding-top: max(12px, env(safe-area-inset-top)); padding-bo
 @media (max-width: 300px) { .caption-line { font-size: 13.5px; } }
 @media (min-width: 420px) { .caption-line { font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { .caption-word { filter: none !important; } }
+
+/* ---- Timers and reminders, at the foot of the stage ---- */
+.timers { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 0 8px; pointer-events: none; }
+.timers > div { pointer-events: auto; display: flex; align-items: center; background: rgba(30, 25, 32, 0.94); border: 1px solid var(--line); max-width: 100%; }
+.breathing .timers { bottom: auto; top: 8px; }
+.timer { gap: 7px; border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 13px; }
+.timer b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.timer span { color: var(--muted); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer button { background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 3px 6px; }
+.timer button:hover { color: var(--accent); }
+.timers .due { gap: 14px; border-radius: 16px; padding: 10px 10px 10px 16px; border-color: var(--accent); flex-basis: auto; animation: bubble-in 0.25s ease-out; }
+.due span { display: flex; flex-direction: column; min-width: 0; }
+.due strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.due small { color: var(--muted); font-size: 12px; }
+.due button { background: var(--soft); color: #16181d; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 8px 16px; flex: none; }

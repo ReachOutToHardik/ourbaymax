@@ -1,5 +1,6 @@
 // What Baymax may do on the computer: open Start-menu apps, websites, a few known folders,
-// and Google or YouTube searches. Nothing else: no typing, clicking, files or commands.
+// and Google or YouTube searches. Volume, brightness and media buttons are in laptop.cjs.
+// Nothing else: no typing, clicking, files or commands.
 const { app, shell } = require("electron");
 const { execFile, spawn } = require("node:child_process");
 

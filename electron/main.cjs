@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { openOnComputer, loadApps } = require("./computer.cjs");
+const { setLevel, media, stopHelper } = require("./laptop.cjs");
 
 // The built page is served from app://baymax/ so the microphone worklet and memory work as on the web.
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -113,6 +114,14 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("minimize", () => win.minimize());
   ipcMain.handle("open", (_e, kind, target, dryRun) => openOnComputer(kind, target, Boolean(dryRun)));
+  ipcMain.handle("level", (_e, what, how, percent) => setLevel(what, how, percent));
+  ipcMain.handle("media", (_e, action) => media(action));
+  // A reminder is due: come back on screen, without taking the keyboard from what the user is doing.
+  ipcMain.handle("surface", () => {
+    if (win.isMinimized() || !win.isVisible()) win.showInactive();
+    win.moveTop();
+    if (!win.isFocused()) win.flashFrame(true);
+  });
   loadApps(); // read the Start menu once, in the background
   // A see-through window can't be resized from its edges on Windows, so the page asks for a size.
   ipcMain.handle("resize", (_e, w, h) => {
@@ -133,3 +142,4 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", stopHelper);

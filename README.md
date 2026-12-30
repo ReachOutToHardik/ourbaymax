@@ -14,6 +14,8 @@ A voice AI companion with a live face. Built by Hardik Joshi.
 - **Pain scale:** mention pain and a 0–10 scale of faces appears to tap.
 - **Breathing exercise:** the Breathe button (or ask). Baymax's body grows as you breathe in and shrinks as you breathe out.
 - **Live info:** weather, news, scores and prices through Google Search. Baymax says "Okay, let me search that up for you" first.
+- **Timers and reminders:** "remind me in 20 minutes", "5 baje yaad dilana to call mom". They count down on screen and go off even when Baymax is asleep, as long as the app is open. Any missed while it was closed show up next time.
+- **Your laptop (desktop app only):** volume, screen brightness, and play, pause, next and previous for any video or music: "volume thoda kam karo", "pause the lecture".
 - **Touch:** click its head to pat it, click its body to poke it, click fast to tickle it.
 
 ## Run it
@@ -62,6 +64,7 @@ Search uses the older `gemini-2.5-flash-native-audio-latest` model because Googl
 - `src/persona.ts`: Baymax's personality.
 - `visi-patch.ts`: small changes made to visi as the app is built (dark eyes, cheeks, the marshmallow figure). If visi is updated and a change no longer fits, the build stops and says which.
 - `src/look.ts`, `src/Bow.tsx`, `src/emotion.ts`: the colours, the pixel bow, and the eye and face movement for each emotion.
+- `electron/laptop.cjs`: volume, brightness and media buttons. `src/timers.ts`: timers and reminders.
 - `src/slow.ts`: slows the voice to a teacher's pace without making it deeper. Change `PACE` in `src/audio.ts` for faster or slower.
 - `src/tidy.ts`: keeps stray tool calls out of the chat.
 - `src/baymax.ts`: links voice, mic, speaker, face and all tools.
